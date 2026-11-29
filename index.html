@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261116a">
+  <link rel="stylesheet" href="style.css?v=20261129a">
 </head>
 <body class="theme-green">
   <main class="wrap">
@@ -39,6 +39,13 @@
       <div id="roomList" aria-live="polite"></div>
     </section>
 
+    <section class="card rooms" id="classes" aria-labelledby="classesTitle" hidden>
+      <h2 id="classesTitle">ดูรายชื่อตามห้องเรียน</h2>
+      <div class="level-tabs no-print" id="gradeTabs" role="group" aria-label="เลือกระดับชั้น"></div>
+      <div class="room-buttons no-print" id="classButtons" role="group" aria-label="เลือกห้องเรียน"></div>
+      <div id="classList" class="pick-list" aria-live="polite"></div>
+    </section>
+
     <section class="card summary" id="summary" aria-labelledby="summaryTitle" hidden>
       <h2 id="summaryTitle">จำนวนผู้เข้าสอบ</h2>
       <div class="summary-grid" id="summaryGrid"></div>
@@ -51,8 +58,8 @@
     </footer>
   </main>
 
-  <script src="app.js?v=20261116a"></script>
-  <script src="data.js?v=20261116a"></script>
+  <script src="app.js?v=20261129a"></script>
+  <script src="data.js?v=20261129a"></script>
   <script>
     const form = document.getElementById('searchForm');
     const input = document.getElementById('sid');
@@ -118,6 +125,13 @@
         : `<div class="alert error" role="alert">ไม่พบเลขประจำตัว <b>${escapeHtml(raw)}</b> ในบัญชีผู้เข้าสอบ กรุณาตรวจสอบเลขอีกครั้ง หรือติดต่อครูผู้รับผิดชอบ</div>`;
     });
 
+    // Print only the section whose print button was pressed
+    function printSection(id) {
+      document.body.dataset.print = id;
+      window.print();
+    }
+    window.addEventListener('afterprint', () => delete document.body.dataset.print);
+
     // ---------- Room browser: pick a level, then an exam room, to see everyone in it ----------
     if (data && data.students) {
       const levels = new Map(); // title -> Map(room -> {loc, people: []})
@@ -160,7 +174,7 @@
             <thead><tr><th>ที่</th><th>เลขที่สอบ</th><th>ชื่อ - นามสกุล</th><th>ห้อง</th></tr></thead>
             <tbody>${people.map((p, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(p.seat)}</td><td class="nm">${escapeHtml(p.name)}</td><td>${escapeHtml(p.cls)}</td></tr>`).join('')}</tbody>
           </table></div>
-          <button type="button" class="secondary no-print print-btn" onclick="window.print()">พิมพ์รายชื่อห้องนี้</button>`;
+          <button type="button" class="secondary no-print print-btn" onclick="printSection('rooms')">พิมพ์รายชื่อห้องนี้</button>`;
         list.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
 
@@ -170,6 +184,65 @@
         tabs.querySelectorAll('button').forEach(b => b.addEventListener('click', () => showLevel(b.dataset.level)));
         showLevel([...levels.keys()][0]);
         document.getElementById('rooms').hidden = false;
+      }
+
+      // ---------- Class view: pick a grade (ม.4), then a class (ม.4/1), list sorted by student ID ----------
+      const grades = new Map(); // "ม.4" -> Map("ม.4/1" -> [students])
+      for (const s of Object.values(data.students)) {
+        if (!s.exams.length || !s.cls) continue;
+        const g = s.cls.split('/')[0];
+        const classes = grades.get(g) || grades.set(g, new Map()).get(g);
+        (classes.get(s.cls) || classes.set(s.cls, []).get(s.cls)).push(s);
+      }
+      const gTabs = document.getElementById('gradeTabs');
+      const cBtns = document.getElementById('classButtons');
+      const cList = document.getElementById('classList');
+
+      function showGrade(g) {
+        gTabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.grade === g));
+        const classes = [...grades.get(g)].sort((a, b) => byNum(a[0], b[0]));
+        cBtns.innerHTML = classes.map(([c, list]) => `
+          <button type="button" class="room-btn" data-cls="${escapeHtml(c)}" aria-pressed="false">
+            <span class="rn">${escapeHtml(c)}</span>
+            <span class="rl">${list.length} คน</span>
+          </button>`).join('');
+        cBtns.querySelectorAll('button').forEach(b => b.addEventListener('click', () => showClass(g, b.dataset.cls)));
+        cList.innerHTML = '<p class="hint">เลือกห้องเรียนเพื่อดูรายชื่อผู้เข้าสอบ</p>';
+      }
+
+      function showClass(g, c) {
+        cBtns.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.cls === c));
+        const people = [...grades.get(g).get(c)].sort((a, b) => byNum(a.id, b.id));
+        const perLevel = new Map();
+        for (const s of people) for (const e of s.exams) perLevel.set(e.title, (perLevel.get(e.title) || 0) + 1);
+        const order = [...levels.keys()].filter(t => perLevel.has(t));
+        cList.innerHTML = `
+          <div class="room-head">
+            <div>ห้อง ${escapeHtml(c)}</div>
+            <div class="loc">สอบ ${people.length} คน</div>
+          </div>
+          <div class="chips">${order.map(t => `<span class="chip">${escapeHtml(short(t))} ${perLevel.get(t)} คน</span>`).join('')}</div>
+          <div class="table-wrap"><table class="room-table class-table">
+            <thead><tr><th>ที่</th><th>เลขประจำตัว / ชื่อ - นามสกุล</th><th>การสอบ</th></tr></thead>
+            <tbody>${people.flatMap((s, i) => s.exams.map(e => `<tr>
+              <td>${i + 1}</td>
+              <td class="nm"><span class="sid">${escapeHtml(s.id)}</span>${escapeHtml(s.name)}</td>
+              <td class="ex"><span class="lv">${escapeHtml(short(e.title))}</span>
+                <span>ห้องสอบ ${escapeHtml(e.room)}</span>
+                <span class="loc">${escapeHtml(e.loc || '-')}</span>
+                <span class="seat">${escapeHtml(e.seat)}</span></td></tr>`)).join('')}</tbody>
+          </table></div>
+          <button type="button" class="secondary no-print print-btn" onclick="printSection('classes')">พิมพ์รายชื่อห้องนี้</button>`;
+        cList.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      if (grades.size) {
+        const gs = [...grades.keys()].sort(byNum);
+        gTabs.innerHTML = gs.map(g =>
+          `<button type="button" class="level-tab" data-grade="${escapeHtml(g)}" aria-pressed="false">${escapeHtml(g)}</button>`).join('');
+        gTabs.querySelectorAll('button').forEach(b => b.addEventListener('click', () => showGrade(b.dataset.grade)));
+        showGrade(gs[0]);
+        document.getElementById('classes').hidden = false;
       }
     }
   </script>

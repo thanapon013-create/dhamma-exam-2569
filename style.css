@@ -214,6 +214,14 @@ body.theme-green {
 .room-table td:first-child, .room-table th:first-child { text-align: center; color: var(--muted); }
 .room-table td.nm { white-space: normal; }
 .print-btn { margin-top: var(--space-3); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0; }
+.chip { background: var(--danger-soft); color: var(--danger); border-radius: 999px; padding: 2px 12px; font-weight: 600; font-size: 14px; }
+.class-table td { vertical-align: top; }
+.class-table td.nm .sid { display: block; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.class-table td.ex > span { display: block; }
+.class-table td.ex .lv { color: var(--danger); font-weight: 700; }
+.class-table td.ex .loc { color: var(--primary); font-weight: 700; }
+.class-table td.ex .seat { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 
 footer.site { text-align: center; color: var(--muted); font-size: 14px; margin-top: var(--space-6); }
 footer.site a { color: var(--muted); }
@@ -257,5 +265,6 @@ th { color: var(--muted); font-weight: 600; }
   .theme-green { background: #fff !important; }
   .theme-green header.site h1, .theme-green header.site .venue, .theme-green header.site p { color: #000 !important; }
   .rooms h2 { display: none; }
+  body[data-print="rooms"] #classes, body[data-print="classes"] #rooms { display: none !important; }
   .card { box-shadow: none; }
 }
