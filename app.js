@@ -16,6 +16,13 @@ function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+// Attendance badge for an exam status: "present" | "absent"
+function statusBadge(status) {
+  return status === 'absent'
+    ? '<span class="badge-status absent">ขาดสอบ</span>'
+    : '<span class="badge-status present">เข้าสอบ</span>';
+}
+
 // Renders one student's record into HTML. `s` = { id, name, cls, exams: [{ room, seat, loc, extra: {k: v} }] }
 function renderStudent(s) {
   const head = `
@@ -46,6 +53,7 @@ function renderStudent(s) {
           <div class="loc-cell"><div class="k">สถานที่สอบ (ห้องจริง)</div><div class="v loc">${escapeHtml(e.loc) || 'ยังไม่ระบุ'}</div></div>
         </div>
         ${extra.length ? `<div class="exam-extra">${extra.map(([k, v]) => `<span><b>${escapeHtml(k)}:</b> ${escapeHtml(v)}</span>`).join('')}</div>` : ''}
+        ${e.status ? `<div class="exam-status ${e.status}"><span class="k">ผลการเข้าสอบ</span> ${statusBadge(e.status)}</div>` : ''}
       </section>`;
   }).join('');
 

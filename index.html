@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261129a">
+  <link rel="stylesheet" href="style.css?v=20261205a">
 </head>
 <body class="theme-green">
   <main class="wrap">
@@ -31,6 +31,20 @@
     </form>
 
     <div class="result" id="result" aria-live="polite"></div>
+
+    <section class="card rooms" id="attendance" aria-labelledby="attTitle" hidden>
+      <h2 id="attTitle">ผลการเข้าสอบ</h2>
+      <p class="hint" id="attNote"></p>
+      <div class="by-grade-wrap"><table class="by-grade att-table" id="attTable"></table></div>
+      <div class="pdf-buttons no-print">
+        <a class="btn" href="pdf/attended.pdf?v=20261205a" download="รายชื่อผู้เข้าสอบ-ธรรมศึกษา2569.pdf">ดาวน์โหลดรายชื่อผู้เข้าสอบ (PDF)</a>
+        <a class="btn secondary" href="pdf/absent.pdf?v=20261205a" download="รายชื่อผู้ขาดสอบ-ธรรมศึกษา2569.pdf">ดาวน์โหลดรายชื่อผู้ขาดสอบ (PDF)</a>
+      </div>
+      <details class="absent-list">
+        <summary>ดูรายชื่อผู้ขาดสอบ</summary>
+        <div id="absentList"></div>
+      </details>
+    </section>
 
     <section class="card rooms" id="rooms" aria-labelledby="roomsTitle" hidden>
       <h2 id="roomsTitle">ดูรายชื่อแต่ละห้องสอบ</h2>
@@ -58,8 +72,8 @@
     </footer>
   </main>
 
-  <script src="app.js?v=20261129a"></script>
-  <script src="data.js?v=20261129a"></script>
+  <script src="app.js?v=20261205a"></script>
+  <script src="data.js?v=20261205a"></script>
   <script>
     const form = document.getElementById('searchForm');
     const input = document.getElementById('sid');
@@ -132,6 +146,42 @@
     }
     window.addEventListener('afterprint', () => delete document.body.dataset.print);
 
+    // ---------- Attendance: per-level counts, PDF links and the absentee list ----------
+    if (data && data.students) {
+      const att = new Map(); // title -> {all, absent: []}
+      for (const s of Object.values(data.students))
+        for (const e of s.exams) {
+          if (!e.status) continue;
+          const a = att.get(e.title) || att.set(e.title, { all: 0, absent: [] }).get(e.title);
+          a.all++;
+          if (e.status === 'absent') a.absent.push({ ...e, id: s.id, name: s.name, cls: s.cls });
+        }
+      if (att.size) {
+        const fmt = n => n.toLocaleString('th-TH');
+        const lv = t => t.replace('ธรรมศึกษา', '');
+        const sum = k => [...att.values()].reduce((x, a) => x + (k === 'absent' ? a.absent.length : a.all), 0);
+        document.getElementById('attNote').textContent = data.meta.attendance || '';
+        document.getElementById('attTable').innerHTML = `
+          <thead><tr><th scope="col">ระดับ</th><th scope="col">มีสิทธิ์สอบ</th><th scope="col">เข้าสอบ</th><th scope="col">ขาดสอบ</th></tr></thead>
+          <tbody>${[...att].map(([t, a]) => `<tr><th scope="row">${escapeHtml(lv(t))}</th><td>${fmt(a.all)}</td>
+            <td class="sum">${fmt(a.all - a.absent.length)}</td><td class="ab">${fmt(a.absent.length)}</td></tr>`).join('')}</tbody>
+          <tfoot><tr><th scope="row">รวม</th><td>${fmt(sum('all'))}</td><td class="sum">${fmt(sum('all') - sum('absent'))}</td><td class="ab">${fmt(sum('absent'))}</td></tr></tfoot>`;
+        document.getElementById('absentList').innerHTML = [...att].filter(([, a]) => a.absent.length).map(([t, a]) => `
+          <h3 class="absent-level">${escapeHtml(lv(t))} <span>(${a.absent.length} คน)</span></h3>
+          <div class="table-wrap"><table class="room-table">
+            <thead><tr><th>ที่</th><th>เลขที่สอบ</th><th>ชื่อ - นามสกุล</th><th>ห้อง</th></tr></thead>
+            <tbody>${a.absent.sort((x, y) => x.seat.localeCompare(y.seat)).map((p, i) =>
+              `<tr><td>${i + 1}</td><td>${escapeHtml(p.seat)}</td><td class="nm">${escapeHtml(p.name)}</td><td>${escapeHtml(p.cls)}</td></tr>`).join('')}</tbody>
+          </table></div>`).join('');
+        document.getElementById('attendance').hidden = false;
+      }
+    }
+
+    // "เข้าสอบ n · ขาดสอบ n" line above a room/class list, only once attendance is recorded
+    function absentChip(absent, hasStatus) {
+      return hasStatus ? `<p class="attend-line">${absent ? `<span class="badge-status absent">ขาดสอบ ${absent} คน</span>` : '<span class="badge-status present">เข้าสอบครบทุกคน</span>'}</p>` : '';
+    }
+
     // ---------- Room browser: pick a level, then an exam room, to see everyone in it ----------
     if (data && data.students) {
       const levels = new Map(); // title -> Map(room -> {loc, people: []})
@@ -140,7 +190,7 @@
           if (!e.title) continue;
           const rooms = levels.get(e.title) || levels.set(e.title, new Map()).get(e.title);
           const r = rooms.get(e.room) || rooms.set(e.room, { loc: e.loc, people: [] }).get(e.room);
-          r.people.push({ seat: e.seat, name: s.name, cls: s.cls });
+          r.people.push({ seat: e.seat, name: s.name, cls: s.cls, status: e.status });
         }
       }
       const byNum = (a, b) => a.localeCompare(b, 'th', { numeric: true });
@@ -170,9 +220,10 @@
             <div><span class="lv">${escapeHtml(short(title))}</span> ห้องสอบที่ ${escapeHtml(room)}</div>
             <div class="loc">${escapeHtml(r.loc || '-')} · ${people.length} คน</div>
           </div>
+          ${absentChip(people.filter(p => p.status === 'absent').length, people.some(p => p.status))}
           <div class="table-wrap"><table class="room-table">
             <thead><tr><th>ที่</th><th>เลขที่สอบ</th><th>ชื่อ - นามสกุล</th><th>ห้อง</th></tr></thead>
-            <tbody>${people.map((p, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(p.seat)}</td><td class="nm">${escapeHtml(p.name)}</td><td>${escapeHtml(p.cls)}</td></tr>`).join('')}</tbody>
+            <tbody>${people.map((p, i) => `<tr class="${p.status === 'absent' ? 'is-absent' : ''}"><td>${i + 1}</td><td>${escapeHtml(p.seat)}</td><td class="nm">${escapeHtml(p.name)}${p.status === 'absent' ? ' ' + statusBadge('absent') : ''}</td><td>${escapeHtml(p.cls)}</td></tr>`).join('')}</tbody>
           </table></div>
           <button type="button" class="secondary no-print print-btn" onclick="printSection('rooms')">พิมพ์รายชื่อห้องนี้</button>`;
         list.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -222,15 +273,17 @@
             <div class="loc">สอบ ${people.length} คน</div>
           </div>
           <div class="chips">${order.map(t => `<span class="chip">${escapeHtml(short(t))} ${perLevel.get(t)} คน</span>`).join('')}</div>
+          ${absentChip(people.flatMap(s => s.exams).filter(e => e.status === 'absent').length, people.some(s => s.exams.some(e => e.status)))}
           <div class="table-wrap"><table class="room-table class-table">
             <thead><tr><th>ที่</th><th>เลขประจำตัว / ชื่อ - นามสกุล</th><th>การสอบ</th></tr></thead>
-            <tbody>${people.flatMap((s, i) => s.exams.map(e => `<tr>
+            <tbody>${people.flatMap((s, i) => s.exams.map(e => `<tr class="${e.status === 'absent' ? 'is-absent' : ''}">
               <td>${i + 1}</td>
               <td class="nm"><span class="sid">${escapeHtml(s.id)}</span>${escapeHtml(s.name)}</td>
               <td class="ex"><span class="lv">${escapeHtml(short(e.title))}</span>
                 <span>ห้องสอบ ${escapeHtml(e.room)}</span>
                 <span class="loc">${escapeHtml(e.loc || '-')}</span>
-                <span class="seat">${escapeHtml(e.seat)}</span></td></tr>`)).join('')}</tbody>
+                <span class="seat">${escapeHtml(e.seat)}</span>
+                ${e.status ? statusBadge(e.status) : ''}</td></tr>`)).join('')}</tbody>
           </table></div>
           <button type="button" class="secondary no-print print-btn" onclick="printSection('classes')">พิมพ์รายชื่อห้องนี้</button>`;
         cList.scrollIntoView({ behavior: 'smooth', block: 'start' });

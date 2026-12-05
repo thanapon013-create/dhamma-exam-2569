@@ -223,6 +223,23 @@ body.theme-green {
 .class-table td.ex .loc { color: var(--primary); font-weight: 700; }
 .class-table td.ex .seat { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 
+/* Attendance */
+.badge-status { display: inline-block; border-radius: 999px; padding: 0 10px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.badge-status.present { background: var(--success-soft); color: var(--success); }
+.badge-status.absent { background: var(--danger-soft); color: var(--danger); }
+.exam-status { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border); display: flex; align-items: center; gap: var(--space-3); }
+.exam-status .k { color: var(--muted); font-size: 14px; }
+.exam-status .badge-status { font-size: 18px; padding: 2px 14px; }
+.attend-line { margin: var(--space-2) 0; }
+tr.is-absent td { background: var(--danger-soft); }
+.class-table td.ex .badge-status { margin-top: 2px; }
+.att-table td.ab { color: var(--danger); font-weight: 700; }
+.pdf-buttons { display: grid; gap: var(--space-2); margin-top: var(--space-4); }
+.absent-list { margin-top: var(--space-4); }
+.absent-list summary { cursor: pointer; font-weight: 700; color: var(--danger); padding: var(--space-2) 0; }
+.absent-level { font-size: 16px; color: var(--danger); margin: var(--space-4) 0 var(--space-1); }
+.absent-level span { color: var(--muted); font-weight: 500; }
+
 footer.site { text-align: center; color: var(--muted); font-size: 14px; margin-top: var(--space-6); }
 footer.site a { color: var(--muted); }
 
@@ -261,7 +278,7 @@ th { color: var(--muted); font-weight: 600; }
 
 @media print {
   body { background: #fff; }
-  .no-print, #result, #summary, footer.site { display: none !important; }
+  .no-print, #result, #summary, #attendance, footer.site { display: none !important; }
   .theme-green { background: #fff !important; }
   .theme-green header.site h1, .theme-green header.site .venue, .theme-green header.site p { color: #000 !important; }
   .rooms h2 { display: none; }
